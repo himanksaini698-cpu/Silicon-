@@ -26,7 +26,7 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.1.2
-  google_mlkit_subject_segmentation: ^0.0.2
+  google_mlkit_subject_segmentation: ^0.3.2
   path_provider: ^2.1.5
   gal: ^2.3.1
   flutter_animate: ^4.5.2
@@ -662,8 +662,7 @@ class _GlassButtonState extends State<GlassButton> {
     path: 'lib/screens/home_screen.dart',
     label: 'home_screen.dart',
     language: 'dart',
-    content: `import 'dart:io';
-import 'dart:typed_data';
+    content: `import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -702,7 +701,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final options = SubjectSegmenterOptions(
         enableForegroundConfidenceMask: false,
         enableForegroundBitmap: true,
-        multipleSubjects: SubjectResultOptions(
+        enableMultipleSubjects: SubjectResultOptions(
           enableConfidenceMask: false,
           enableSubjectBitmap: false,
         ),
@@ -754,7 +753,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final XFile? video = await _picker.pickVideo(source: ImageSource.gallery);
     if (video == null || !mounted) return;
 
-    final Directory docsDir = await getApplicationDocumentsDirectory();
+    final docsDir = await getApplicationDocumentsDirectory();
     final entry = LibraryEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: video.name,

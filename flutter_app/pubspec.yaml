@@ -1,0 +1,25 @@
+name: silicon_bg_remover
+description: Production-ready on-device photo and video background remover.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  image_picker: ^1.1.2
+  google_mlkit_subject_segmentation: ^0.3.2
+  path_provider: ^2.1.5
+  gal: ^2.3.1
+  flutter_animate: ^4.5.2
+  share_plus: ^10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
