@@ -1,0 +1,6 @@
+{
+  "name": "Silicon BG Remover",
+  "description": "Ultra-clean on-device photo and video background remover with live transparency editor, saved library, and full Flutter Android source export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
