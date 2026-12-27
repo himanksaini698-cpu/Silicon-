@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -41,7 +41,6 @@ jobs:
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          ls -la "$SDK_DIR"
           if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           fi
@@ -52,20 +51,21 @@ jobs:
         run: |
           rm -rf /tmp/silicon_backup
           mkdir -p /tmp/silicon_backup
-          cp -r lib pubspec.yaml analysis_options.yaml /tmp/silicon_backup/
+          cp -r lib test pubspec.yaml analysis_options.yaml /tmp/silicon_backup/
 
           flutter create . \
             --platforms=android \
             --org com.silicon.bgremover \
             --project-name silicon_bg_remover
 
-          rm -rf lib
+          rm -rf lib test
           cp -r /tmp/silicon_backup/lib .
+          cp -r /tmp/silicon_backup/test .
           cp /tmp/silicon_backup/pubspec.yaml .
           cp /tmp/silicon_backup/analysis_options.yaml .
           cp android_overlay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
-      - name: Configure Android SDK levels for ML Kit (minSdk 24, compileSdk 36)
+      - name: Set minSdk 24 for ML Kit Subject Segmentation
         shell: bash
         working-directory: flutter_app
         run: |
@@ -78,32 +78,30 @@ jobs:
               with open(path, "r", encoding="utf-8") as f:
                   text = f.read()
 
-              # Ensure compileSdk >= 36
-              text = re.sub(r"compileSdk\s*=\s*flutter\.compileSdkVersion", "compileSdk = 36", text)
-              text = re.sub(r"compileSdkVersion\s+flutter\.compileSdkVersion", "compileSdkVersion 36", text)
-              text = re.sub(r"compileSdk\s+flutter\.compileSdkVersion", "compileSdk 36", text)
-
-              # Ensure minSdk >= 24 (required by google_mlkit_subject_segmentation)
+              # Required by google_mlkit_subject_segmentation (Android API 24+)
               text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", text)
               text = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", text)
               text = re.sub(r"minSdk\s+flutter\.minSdkVersion", "minSdk 24", text)
 
-              # Ensure targetSdk >= 36
-              text = re.sub(r"targetSdk\s*=\s*flutter\.targetSdkVersion", "targetSdk = 36", text)
-              text = re.sub(r"targetSdkVersion\s+flutter\.targetSdkVersion", "targetSdkVersion 36", text)
-              text = re.sub(r"targetSdk\s+flutter\.targetSdkVersion", "targetSdk 36", text)
+              # If compileSdk is explicitly an older number < 36, bump to 36 (preserve flutter.compileSdkVersion if newer).
+              m = re.search(r"compileSdk(?:Version)?\s*[= ]\s*(\d+)", text)
+              if m and int(m.group(1)) < 36:
+                  text = text[:m.start(1)] + "36" + text[m.end(1):]
 
               with open(path, "w", encoding="utf-8") as f:
                   f.write(text)
               print(f"Patched {path}")
           PY
 
-      - name: Install dependencies & analyze Dart code
+      - name: Install Flutter packages
         shell: bash
         working-directory: flutter_app
-        run: |
-          flutter pub get
-          flutter analyze --no-fatal-infos
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        shell: bash
+        working-directory: flutter_app
+        run: flutter analyze --no-fatal-infos
 
       - name: Build installable Android APK
         shell: bash

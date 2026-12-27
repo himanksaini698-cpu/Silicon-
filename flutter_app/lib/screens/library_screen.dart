@@ -94,7 +94,7 @@ class LibraryScreen extends StatelessWidget {
                           child: Image.file(
                             File(entry.filePath),
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
+                            errorBuilder: (context, error, stackTrace) =>
                                 const Center(child: Icon(Icons.image_outlined)),
                           ),
                         ),

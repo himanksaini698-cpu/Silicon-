@@ -20,7 +20,7 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.12.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -1313,7 +1313,7 @@ class LibraryScreen extends StatelessWidget {
                           child: Image.file(
                             File(entry.filePath),
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) =>
+                            errorBuilder: (context, error, stackTrace) =>
                                 const Center(child: Icon(Icons.image_outlined)),
                           ),
                         ),
