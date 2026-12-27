@@ -25,17 +25,17 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  image_picker: ^1.1.2
+  image_picker: ^1.2.4
   google_mlkit_subject_segmentation: ^0.3.2
-  path_provider: ^2.1.5
-  gal: ^2.3.1
+  path_provider: ^2.1.7
+  gal: ^3.0.2
   flutter_animate: ^4.5.2
-  share_plus: ^10.1.4
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true
@@ -1113,7 +1113,12 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _shareCutout() async {
     final File file = await _writeCutoutFile();
-    await Share.shareXFiles([XFile(file.path)], text: 'Silicon BG Remover');
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        text: 'Silicon BG Remover',
+      ),
+    );
   }
 
   @override

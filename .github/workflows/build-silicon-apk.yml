@@ -65,16 +65,36 @@ jobs:
           cp /tmp/silicon_backup/analysis_options.yaml .
           cp android_overlay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
-      - name: Set minSdk 24 for ML Kit Subject Segmentation
+      - name: Configure Android build for ML Kit & AGP 9
         shell: bash
         working-directory: flutter_app
         run: |
+          cat <<'PRO' > android/app/proguard-rules.pro
+          -keep class com.google.mlkit.** { *; }
+          -keep class com.google.android.gms.** { *; }
+          -keep class com.google.android.datatransport.** { *; }
+          -dontwarn com.google.mlkit.**
+          -dontwarn com.google.android.gms.**
+          PRO
+
           python3 - <<'PY'
           import os, re
+
+          # Clamp Gradle JVM memory safely for GitHub Actions runners
+          gp = "android/gradle.properties"
+          if os.path.exists(gp):
+              with open(gp, "r", encoding="utf-8") as f:
+                  gtext = f.read()
+              gtext = re.sub(r"-Xmx\d+[GgMm]", "-Xmx4G", gtext)
+              gtext = re.sub(r"-XX:MaxMetaspaceSize=\d+[GgMm]", "-XX:MaxMetaspaceSize=1G", gtext)
+              with open(gp, "w", encoding="utf-8") as f:
+                  f.write(gtext)
+              print("Updated", gp)
 
           for path in ("android/app/build.gradle.kts", "android/app/build.gradle"):
               if not os.path.exists(path):
                   continue
+              is_kts = path.endswith(".kts")
               with open(path, "r", encoding="utf-8") as f:
                   text = f.read()
 
@@ -88,10 +108,46 @@ jobs:
               if m and int(m.group(1)) < 36:
                   text = text[:m.start(1)] + "36" + text[m.end(1):]
 
+              # Disable R8 minification & resource shrinking for direct-install ML Kit APK
+              # so Play Services / ML Kit beta classes cannot break release builds.
+              if "isMinifyEnabled" not in text and "minifyEnabled" not in text:
+                  if is_kts:
+                      replacement = (
+                          'signingConfig = signingConfigs.getByName("debug")\n'
+                          '            isMinifyEnabled = false\n'
+                          '            isShrinkResources = false\n'
+                          '            proguardFiles(\n'
+                          '                getDefaultProguardFile("proguard-android-optimize.txt"),\n'
+                          '                "proguard-rules.pro"\n'
+                          '            )'
+                      )
+                      text = text.replace(
+                          'signingConfig = signingConfigs.getByName("debug")',
+                          replacement,
+                          1,
+                      )
+                  else:
+                      replacement = (
+                          'signingConfig signingConfigs.debug\n'
+                          '            minifyEnabled false\n'
+                          '            shrinkResources false\n'
+                          "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"
+                      )
+                      text = text.replace("signingConfig signingConfigs.debug", replacement, 1)
+
               with open(path, "w", encoding="utf-8") as f:
                   f.write(text)
               print(f"Patched {path}")
           PY
+
+          echo "--- Runner RAM ---"
+          free -h || true
+          echo "--- gradle.properties ---"
+          cat android/gradle.properties || true
+          echo "--- settings.gradle.kts ---"
+          cat android/settings.gradle.kts 2>/dev/null || cat android/settings.gradle 2>/dev/null || true
+          echo "--- app/build.gradle(.kts) ---"
+          cat android/app/build.gradle.kts 2>/dev/null || cat android/app/build.gradle 2>/dev/null || true
 
       - name: Install Flutter packages
         shell: bash
@@ -107,9 +163,29 @@ jobs:
         shell: bash
         working-directory: flutter_app
         run: |
-          flutter build apk --release
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee /tmp/gradle_build.log
           cp build/app/outputs/flutter-apk/app-release.apk ../silicon-bg-remover.apk
           ls -lh ../silicon-bg-remover.apk
+
+      - name: Report APK build failure details
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f /tmp/gradle_build.log ]; then
+            echo "## APK Build Failure Log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -nE "FAILURE:|What went wrong:|ERROR|Exception|e: |Execution failed|Could not |AAPT|Incompatible|Unresolved" /tmp/gradle_build.log | tail -n 60 >> "$GITHUB_STEP_SUMMARY" || true
+            echo "--- Tail ---" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 100 /tmp/gradle_build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+            SUMMARY_LINE=$(grep -E "FAILURE:|What went wrong:|Execution failed|Could not |Exception|e: file:|ERROR:" /tmp/gradle_build.log | head -n 6 | tr '\n' ' ' | cut -c1-480)
+            if [ -z "$SUMMARY_LINE" ]; then
+              SUMMARY_LINE=$(tail -n 10 /tmp/gradle_build.log | tr '\n' ' ' | cut -c1-480)
+            fi
+            echo "::error title=APK Build Error::${SUMMARY_LINE}"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

@@ -69,7 +69,12 @@ class _EditorScreenState extends State<EditorScreen> {
 
   Future<void> _shareCutout() async {
     final File file = await _writeCutoutFile();
-    await Share.shareXFiles([XFile(file.path)], text: 'Silicon BG Remover');
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        text: 'Silicon BG Remover',
+      ),
+    );
   }
 
   @override
